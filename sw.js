@@ -1,4 +1,4 @@
-const CACHE = 'reveil-v1';
+const CACHE = 'reveil-v3';
 const FILES = ['/', '/index.html', '/manifest.json'];
 
 self.addEventListener('install', e => {
