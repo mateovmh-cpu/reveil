@@ -306,9 +306,9 @@ input[type=range]::-webkit-slider-thumb {
       </div>
       <div class="picker-sep">:</div>
       <div class="picker-col">
-        <button onclick="adjustM(5)">▲</button>
+        <button onclick="adjustM(1)">▲</button>
         <div class="picker-val" id="pm">00</div>
-        <button onclick="adjustM(-5)">▼</button>
+        <button onclick="adjustM(-1)">▼</button>
       </div>
     </div>
     <div class="picker-actions">
@@ -622,6 +622,18 @@ function confirmPicker() {
 function adjustH(d) { pickerH = (pickerH+d+24)%24; document.getElementById('ph').textContent = pad(pickerH); }
 function adjustM(d) { pickerM = (pickerM+d+60)%60; document.getElementById('pm').textContent = pad(pickerM); }
 
+// Long press sur les boutons minutes/heures pour défilement rapide
+function setupLongPress(btnUp, btnDown, fnUp, fnDown) {
+  let timer, interval;
+  function startInc(fn) {
+    fn(); timer = setTimeout(()=>{ interval = setInterval(fn, 80); }, 400);
+  }
+  function stop() { clearTimeout(timer); clearInterval(interval); }
+  btnUp.addEventListener('pointerdown', ()=>startInc(fnUp));
+  btnDown.addEventListener('pointerdown', ()=>startInc(fnDown));
+  [btnUp, btnDown].forEach(b=>{ b.addEventListener('pointerup', stop); b.addEventListener('pointerleave', stop); });
+}
+
 // ─── DAYS ─────────────────────────────────────────────────
 function buildDays() {
   const row = document.getElementById('days-row');
@@ -724,6 +736,11 @@ buildSounds();
 updateAlarmLabel();
 tickClock();
 setInterval(tickClock, 1000);
+
+// Long press setup (après que le DOM picker existe)
+const pickerBtns = document.querySelectorAll('.picker-col button');
+setupLongPress(pickerBtns[0], pickerBtns[1], ()=>adjustH(1), ()=>adjustH(-1));
+setupLongPress(pickerBtns[2], pickerBtns[3], ()=>adjustM(1), ()=>adjustM(-1));
 </script>
 </body>
 </html>
