@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Réveil">
+<meta name="theme-color" content="#0A0F0D">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Space+Grotesk:wght@600;700&display=swap">
+<title>Réveil</title>
+<style>
+:root {
+  --bg: #0A0F0D;
+  --surface: #111A15;
+  --fg: #E8F0EA;
+  --muted: #5A7060;
+  --accent: #7BC47F;
+  --border: #1E2E22;
+  --radius: 16px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-top: env(safe-area-inset-top, 20px);
+  padding-bottom: env(safe-area-inset-bottom, 20px);
+  min-height: 100%;
+}
+
+#sky {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 120%, #1a3a2a 0%, #0A0F0D 60%);
+  transition: background 3s ease;
+  z-index: 0;
+}
+body > * { position: relative; z-index: 1; }
+
+.clock-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.clock {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(72px, 22vw, 108px);
+  font-weight: 700;
+  letter-spacing: -3px;
+  line-height: 1;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 60px #7BC47F22;
+}
+
+.clock-date {
+  font-size: 14px;
+  color: var(--muted);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  font-weight: 500;
+}
+
+.alarm-card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 16px;
+}
+
+.alarm-time-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.alarm-time-display {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 42px;
+  font-weight: 700;
+  letter-spacing: -1px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  color: var(--fg);
+  line-height: 1;
+}
+.alarm-time-display:active { color: var(--accent); }
+
+.toggle { position: relative; width: 52px; height: 30px; flex-shrink: 0; }
+.toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
+.toggle-track {
+  position: absolute; inset: 0;
+  background: var(--border); border-radius: 15px; cursor: pointer;
+  transition: background .25s;
+}
+.toggle input:checked + .toggle-track { background: var(--accent); }
+.toggle-thumb {
+  position: absolute; top: 3px; left: 3px;
+  width: 24px; height: 24px;
+  background: white; border-radius: 50%;
+  transition: transform .25s;
+  pointer-events: none;
+  box-shadow: 0 1px 4px #0004;
+}
+.toggle input:checked ~ .toggle-thumb { transform: translateX(22px); }
+
+.alarm-label { font-size: 12px; color: var(--muted); margin-top: 10px; }
+.alarm-label span { color: var(--accent); font-weight: 500; }
+
+.days-row { display: flex; gap: 6px; margin-top: 14px; }
+.day-btn {
+  flex: 1; aspect-ratio: 1; border-radius: 50%;
+  border: 1px solid var(--border); background: transparent;
+  color: var(--muted); font-size: 11px; font-weight: 600;
+  cursor: pointer; font-family: 'Inter', sans-serif;
+  transition: all .15s;
+  display: flex; align-items: center; justify-content: center;
+}
+.day-btn.on { background: var(--accent); border-color: var(--accent); color: #0A0F0D; }
+
+.crescendo-row {
+  display: flex; align-items: center;
+  justify-content: space-between; margin-top: 14px; gap: 10px;
+}
+.crescendo-label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.crescendo-val { font-size: 12px; color: var(--accent); font-weight: 500; white-space: nowrap; }
+
+input[type=range] {
+  flex: 1; -webkit-appearance: none;
+  height: 3px; border-radius: 2px;
+  background: var(--border); outline: none;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--accent); cursor: pointer;
+}
+
+.sound-row { display: flex; gap: 6px; margin-top: 14px; flex-wrap: wrap; }
+.sound-chip {
+  padding: 6px 12px; border-radius: 20px;
+  border: 1px solid var(--border); background: transparent;
+  color: var(--muted); font-size: 12px; font-weight: 500;
+  cursor: pointer; font-family: 'Inter', sans-serif; transition: all .15s;
+}
+.sound-chip.on { background: #1E3524; border-color: var(--accent); color: var(--accent); }
+
+/* Ringing */
+#ringing-overlay {
+  display: none; position: fixed; inset: 0;
+  background: #000d; z-index: 50;
+  align-items: center; justify-content: center;
+  flex-direction: column; gap: 20px;
+}
+#ringing-overlay.show { display: flex; }
+
+.ring-time {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 80px; font-weight: 700; color: var(--fg); letter-spacing: -2px;
+}
+.ring-label { font-size: 18px; color: var(--muted); }
+.ring-actions { display: flex; gap: 16px; margin-top: 8px; }
+.btn-stop {
+  background: var(--accent); color: #0A0F0D;
+  border: none; border-radius: 50px; padding: 16px 36px;
+  font-size: 17px; font-weight: 700; font-family: 'Space Grotesk', sans-serif; cursor: pointer;
+}
+.btn-snooze {
+  background: var(--surface); color: var(--fg);
+  border: 1px solid var(--border); border-radius: 50px;
+  padding: 16px 28px; font-size: 15px; font-weight: 500;
+  font-family: 'Inter', sans-serif; cursor: pointer;
+}
+
+@keyframes pulse {
+  0% { transform: scale(1); opacity: .4; }
+  100% { transform: scale(2.5); opacity: 0; }
+}
+.pulse-ring {
+  position: absolute; width: 120px; height: 120px;
+  border: 2px solid var(--accent); border-radius: 50%;
+  animation: pulse 2s ease-out infinite;
+}
+.pulse-ring:nth-child(2) { animation-delay: .6s; }
+.pulse-ring:nth-child(3) { animation-delay: 1.2s; }
+.pulse-center {
+  width: 80px; height: 80px; background: var(--accent);
+  border-radius: 50%; display: flex; align-items: center;
+  justify-content: center; font-size: 36px;
+  position: relative; z-index: 2; flex-shrink: 0;
+}
+.pulse-wrap {
+  position: relative; display: flex; align-items: center;
+  justify-content: center; width: 160px; height: 160px;
+}
+
+/* Time picker */
+#time-picker {
+  display: none; position: fixed; inset: 0;
+  background: #0009; z-index: 40;
+  align-items: flex-end; justify-content: center;
+}
+#time-picker.show { display: flex; }
+.picker-sheet {
+  background: var(--surface); border-radius: 20px 20px 0 0;
+  padding: 24px 24px max(24px, env(safe-area-inset-bottom, 0px));
+  width: 100%; max-width: 480px;
+}
+.picker-title {
+  font-family: 'Space Grotesk', sans-serif; font-size: 17px;
+  font-weight: 700; margin-bottom: 20px; text-align: center;
+}
+.picker-row {
+  display: flex; align-items: center; justify-content: center;
+  gap: 8px; margin-bottom: 24px;
+}
+.picker-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.picker-col button {
+  background: transparent; border: none; color: var(--muted);
+  font-size: 22px; cursor: pointer; padding: 4px 16px; border-radius: 8px;
+}
+.picker-col button:active { background: var(--border); }
+.picker-val {
+  font-family: 'Space Grotesk', sans-serif; font-size: 48px;
+  font-weight: 700; color: var(--fg); font-variant-numeric: tabular-nums;
+  min-width: 80px; text-align: center;
+}
+.picker-sep { font-size: 36px; color: var(--muted); margin-top: -8px; }
+.picker-actions { display: flex; gap: 10px; }
+.picker-actions button {
+  flex: 1; padding: 13px; border-radius: 12px;
+  font-size: 15px; font-weight: 600; font-family: 'Inter', sans-serif; border: none; cursor: pointer;
+}
+.btn-cancel { background: var(--border); color: var(--muted); }
+.btn-confirm { background: var(--accent); color: #0A0F0D; }
+
+/* Offline banner */
+#offline-banner {
+  display: none; position: fixed; top: env(safe-area-inset-top,0); left: 0; right: 0;
+  background: #c77b3a; color: white; text-align: center;
+  font-size: 12px; padding: 6px; z-index: 100; font-weight: 500;
+}
+</style>
+</head>
+<body>
+
+<div id="sky"></div>
+<div id="offline-banner">📶 Hors ligne — réveil fonctionne normalement</div>
+
+<div class="clock-wrap">
+  <div class="clock" id="clock">00:00</div>
+  <div class="clock-date" id="clock-date"></div>
+</div>
+
+<div class="alarm-card">
+  <div class="alarm-time-row">
+    <div class="alarm-time-display" id="alarm-display" onclick="openPicker()">07:00</div>
+    <label class="toggle">
+      <input type="checkbox" id="alarm-toggle" onchange="onToggle()">
+      <div class="toggle-track"></div>
+      <div class="toggle-thumb"></div>
+    </label>
+  </div>
+  <div class="alarm-label" id="alarm-next">Réveil désactivé</div>
+  <div class="days-row" id="days-row"></div>
+  <div class="crescendo-row">
+    <span class="crescendo-label">🌿 Crescendo</span>
+    <input type="range" id="crescendo-slider" min="1" max="10" value="5" oninput="updateCrescendo(this.value)">
+    <span class="crescendo-val" id="crescendo-val">5 min</span>
+  </div>
+  <div class="sound-row" id="sound-row"></div>
+</div>
+
+<!-- Time picker -->
+<div id="time-picker">
+  <div class="picker-sheet">
+    <div class="picker-title">Heure du réveil</div>
+    <div class="picker-row">
+      <div class="picker-col">
+        <button onclick="adjustH(1)">▲</button>
+        <div class="picker-val" id="ph">07</div>
+        <button onclick="adjustH(-1)">▼</button>
+      </div>
+      <div class="picker-sep">:</div>
+      <div class="picker-col">
+        <button onclick="adjustM(5)">▲</button>
+        <div class="picker-val" id="pm">00</div>
+        <button onclick="adjustM(-5)">▼</button>
+      </div>
+    </div>
+    <div class="picker-actions">
+      <button class="btn-cancel" onclick="closePicker()">Annuler</button>
+      <button class="btn-confirm" onclick="confirmPicker()">Confirmer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Ringing -->
+<div id="ringing-overlay">
+  <div class="pulse-wrap">
+    <div class="pulse-ring"></div>
+    <div class="pulse-ring"></div>
+    <div class="pulse-ring"></div>
+    <div class="pulse-center">🌿</div>
+  </div>
+  <div class="ring-time" id="ring-time-display">07:00</div>
+  <div class="ring-label">Réveil</div>
+  <div class="ring-actions">
+    <button class="btn-snooze" onclick="snooze()">+9 min</button>
+    <button class="btn-stop" onclick="stopAlarm()">Arrêter</button>
+  </div>
+</div>
+
+<script>
+// ─── SERVICE WORKER ───────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(()=>{});
+}
+
+// ─── SOUNDS ───────────────────────────────────────────────
+const SOUNDS = [
+  { id: 'birds',   label: '🐦 Oiseaux' },
+  { id: 'forest',  label: '🌲 Forêt'   },
+  { id: 'rain',    label: '🌧 Pluie'   },
+  { id: 'tibetan', label: '🔔 Tibétain'},
+];
+let selectedSound = 'birds';
+
+// ─── STATE ────────────────────────────────────────────────
+let alarmH = 7, alarmM = 0;
+let alarmOn = false;
+let activeDays = [1,2,3,4,5,6,0]; // tous les jours par défaut
+let crescendoMin = 5;
+let audioCtx = null;
+let masterGain = null;
+let alarmNodes = [];
+let alarmInterval = null;
+let alarmFired = false;
+let snoozeTimeout = null;
+let crescendoStarted = false;
+
+const DAY_LABELS = ['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
+const DAY_JS     = [1,2,3,4,5,6,0]; // JS getDay() values
+
+// ─── PERSIST ──────────────────────────────────────────────
+function loadState() {
+  try {
+    const s = JSON.parse(localStorage.getItem('reveil_state') || '{}');
+    if (s.h != null) alarmH = s.h;
+    if (s.m != null) alarmM = s.m;
+    if (s.on != null) alarmOn = s.on;
+    if (s.days) activeDays = s.days;
+    if (s.crescendo) crescendoMin = s.crescendo;
+    if (s.sound) selectedSound = s.sound;
+  } catch(e) {}
+}
+function saveState() {
+  try {
+    localStorage.setItem('reveil_state', JSON.stringify({
+      h:alarmH, m:alarmM, on:alarmOn,
+      days:activeDays, crescendo:crescendoMin, sound:selectedSound
+    }));
+  } catch(e) {}
+}
+
+// ─── CLOCK ────────────────────────────────────────────────
+function tickClock() {
+  const now = new Date();
+  const h = pad(now.getHours());
+  const m = pad(now.getMinutes());
+  document.getElementById('clock').textContent = h + ':' + m;
+  document.getElementById('clock-date').textContent =
+    now.toLocaleDateString('fr-FR', {weekday:'long', day:'numeric', month:'long'});
+  updateSky(now.getHours());
+  checkAlarm(now);
+}
+
+function updateSky(h) {
+  let bg;
+  if (h >= 5 && h < 7)   bg = `radial-gradient(ellipse at 50% 110%, #2d1b4e 0%, #1a0a2e 40%, #0A0F0D 100%)`;
+  else if (h >= 7 && h < 9)  bg = `radial-gradient(ellipse at 50% 110%, #c77b3a 0%, #3a1a0a 40%, #0A0F0D 100%)`;
+  else if (h >= 9 && h < 18) bg = `radial-gradient(ellipse at 50% 110%, #1a3a2a 0%, #0A0F0D 60%)`;
+  else if (h >= 18 && h < 21) bg = `radial-gradient(ellipse at 50% 110%, #c77b3a 0%, #2a1505 40%, #0A0F0D 100%)`;
+  else bg = `radial-gradient(ellipse at 50% 110%, #1a2a3a 0%, #0A0F0D 60%)`;
+  document.getElementById('sky').style.background = bg;
+}
+
+// ─── ALARM CHECK ──────────────────────────────────────────
+function checkAlarm(now) {
+  if (!alarmOn) return;
+  if (!activeDays.includes(now.getDay())) return;
+
+  const nowSec = now.getHours()*3600 + now.getMinutes()*60 + now.getSeconds();
+  const alarmSec = alarmH*3600 + alarmM*60;
+  const diff = alarmSec - nowSec;
+
+  // Déclenche le son en crescendo avant l'heure
+  if (diff > 0 && diff <= crescendoMin*60 && !crescendoStarted) {
+    crescendoStarted = true;
+    const vol = 1 - (diff / (crescendoMin*60));
+    startAudio(vol, diff);
+  }
+
+  // Sonne à l'heure pile
+  if (now.getHours() === alarmH && now.getMinutes() === alarmM && now.getSeconds() === 0 && !alarmFired) {
+    triggerAlarm();
+  }
+
+  // Reset crescendoStarted pour le lendemain
+  if (diff < -60) crescendoStarted = false;
+}
+
+// ─── AUDIO ────────────────────────────────────────────────
+function getCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function startAudio(initialVol, rampSec) {
+  if (masterGain) return;
+  const ctx = getCtx();
+  if (ctx.state === 'suspended') ctx.resume();
+  masterGain = ctx.createGain();
+  masterGain.gain.setValueAtTime(Math.max(0.001, initialVol * 0.6), ctx.currentTime);
+  masterGain.gain.linearRampToValueAtTime(0.8, ctx.currentTime + (rampSec || crescendoMin*60));
+  masterGain.connect(ctx.destination);
+  if (selectedSound === 'birds')   playBirds(ctx, masterGain);
+  else if (selectedSound === 'forest')  playForest(ctx, masterGain);
+  else if (selectedSound === 'rain')    playRain(ctx, masterGain);
+  else if (selectedSound === 'tibetan') playTibetan(ctx, masterGain);
+}
+
+function stopAudio() {
+  alarmNodes.forEach(n => { try { n.stop(); } catch(e){} });
+  alarmNodes = [];
+  if (masterGain) { masterGain.disconnect(); masterGain = null; }
+}
+
+// Oiseaux — FM synthesis
+function playBirds(ctx, out) {
+  function chirp(delay, freq, dur) {
+    const t = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const env = ctx.createGain();
+    const mod = ctx.createOscillator();
+    const modGain = ctx.createGain();
+    mod.frequency.value = 8;
+    modGain.gain.value = freq * 0.15;
+    mod.connect(modGain); modGain.connect(osc.frequency);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, t);
+    osc.frequency.linearRampToValueAtTime(freq * 1.3, t + dur * 0.4);
+    osc.frequency.linearRampToValueAtTime(freq * 0.9, t + dur);
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(0.4, t + 0.04);
+    env.gain.linearRampToValueAtTime(0.1, t + dur);
+    env.gain.linearRampToValueAtTime(0, t + dur + 0.05);
+    osc.connect(env); env.connect(out);
+    mod.start(t); mod.stop(t + dur + 0.1);
+    osc.start(t); osc.stop(t + dur + 0.1);
+    alarmNodes.push(osc, mod);
+  }
+  function sched() {
+    const sp = [{f:2800,d:.12},{f:3200,d:.08},{f:4100,d:.06},{f:2200,d:.18},{f:3600,d:.10}];
+    let t = 0;
+    for (let i = 0; i < 60; i++) {
+      const s = sp[Math.floor(Math.random()*sp.length)];
+      const n = 2 + Math.floor(Math.random()*4);
+      for (let j = 0; j < n; j++) chirp(t + j*0.14, s.f*(0.9+Math.random()*.2), s.d);
+      t += 1.5 + Math.random()*3;
+    }
+    setTimeout(sched, t * 1000);
+  }
+  sched();
+}
+
+// Forêt — bruit blanc filtré + stridulations
+function playForest(ctx, out) {
+  const bufSize = ctx.sampleRate * 4;
+  const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < bufSize; i++) data[i] = Math.random()*2-1;
+  const src = ctx.createBufferSource();
+  src.buffer = buf; src.loop = true;
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.value = 600; lp.Q.value = 0.5;
+  const wg = ctx.createGain(); wg.gain.value = 0.18;
+  src.connect(lp); lp.connect(wg); wg.connect(out);
+  src.start(); alarmNodes.push(src);
+  const lfo = ctx.createOscillator();
+  const lg = ctx.createGain();
+  lfo.frequency.value = 0.07; lg.gain.value = 0.08;
+  lfo.connect(lg); lg.connect(wg.gain);
+  lfo.start(); alarmNodes.push(lfo);
+  function cricket() {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'square'; o.frequency.value = 4200 + Math.random()*800;
+    g.gain.setValueAtTime(0, ctx.currentTime);
+    g.gain.linearRampToValueAtTime(0.03, ctx.currentTime+.01);
+    g.gain.linearRampToValueAtTime(0, ctx.currentTime+.08);
+    o.connect(g); g.connect(out);
+    o.start(); o.stop(ctx.currentTime+.1);
+    alarmNodes.push(o);
+    setTimeout(cricket, 100 + Math.random()*300);
+  }
+  cricket();
+}
+
+// Pluie
+function playRain(ctx, out) {
+  const bufSize = ctx.sampleRate * 2;
+  const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < bufSize; i++) data[i] = Math.random()*2-1;
+  const src = ctx.createBufferSource();
+  src.buffer = buf; src.loop = true;
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass'; bp.frequency.value = 1200; bp.Q.value = 0.8;
+  const g = ctx.createGain(); g.gain.value = 0.3;
+  src.connect(bp); bp.connect(g); g.connect(out);
+  src.start(); alarmNodes.push(src);
+  function drop() {
+    const o = ctx.createOscillator();
+    const dg = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = 800 + Math.random()*400;
+    dg.gain.setValueAtTime(0.08, ctx.currentTime);
+    dg.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+0.3);
+    o.connect(dg); dg.connect(out);
+    o.start(); o.stop(ctx.currentTime+0.35);
+    alarmNodes.push(o);
+    setTimeout(drop, 60 + Math.random()*200);
+  }
+  drop();
+}
+
+// Bol tibétain
+function playTibetan(ctx, out) {
+  function bowl(delay) {
+    const t = ctx.currentTime + delay;
+    [220, 440.5, 528.3, 659.2].forEach((f,i) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.15/(i+1), t+0.05);
+      g.gain.exponentialRampToValueAtTime(0.001, t+8);
+      o.connect(g); g.connect(out);
+      o.start(t); o.stop(t+9);
+      alarmNodes.push(o);
+    });
+  }
+  for (let i = 0; i < 20; i++) bowl(i*7);
+}
+
+// ─── TRIGGER / STOP ───────────────────────────────────────
+function triggerAlarm() {
+  alarmFired = true;
+  if (!masterGain) startAudio(0.3, crescendoMin*60);
+  document.getElementById('ring-time-display').textContent = pad(alarmH)+':'+pad(alarmM);
+  document.getElementById('ringing-overlay').classList.add('show');
+  if (navigator.vibrate) {
+    alarmInterval = setInterval(() => navigator.vibrate([400,200,400,200,800]), 2200);
+  }
+}
+
+function stopAlarm() {
+  alarmFired = false; crescendoStarted = false;
+  clearInterval(alarmInterval); clearTimeout(snoozeTimeout);
+  if (navigator.vibrate) navigator.vibrate(0);
+  stopAudio();
+  document.getElementById('ringing-overlay').classList.remove('show');
+  updateAlarmLabel();
+}
+
+function snooze() {
+  clearInterval(alarmInterval);
+  if (navigator.vibrate) navigator.vibrate(0);
+  stopAudio();
+  document.getElementById('ringing-overlay').classList.remove('show');
+  snoozeTimeout = setTimeout(() => { alarmFired = false; triggerAlarm(); }, 9*60*1000);
+  document.getElementById('alarm-next').innerHTML = 'Snooze — <span>dans 9 min</span>';
+}
+
+// ─── PICKER ───────────────────────────────────────────────
+let pickerH, pickerM;
+function openPicker() {
+  pickerH = alarmH; pickerM = alarmM;
+  document.getElementById('ph').textContent = pad(pickerH);
+  document.getElementById('pm').textContent = pad(pickerM);
+  document.getElementById('time-picker').classList.add('show');
+}
+function closePicker() { document.getElementById('time-picker').classList.remove('show'); }
+function confirmPicker() {
+  alarmH = pickerH; alarmM = pickerM;
+  document.getElementById('alarm-display').textContent = pad(alarmH)+':'+pad(alarmM);
+  updateAlarmLabel(); saveState(); closePicker();
+}
+function adjustH(d) { pickerH = (pickerH+d+24)%24; document.getElementById('ph').textContent = pad(pickerH); }
+function adjustM(d) { pickerM = (pickerM+d+60)%60; document.getElementById('pm').textContent = pad(pickerM); }
+
+// ─── DAYS ─────────────────────────────────────────────────
+function buildDays() {
+  const row = document.getElementById('days-row');
+  DAY_LABELS.forEach((label, i) => {
+    const jsDay = DAY_JS[i];
+    const btn = document.createElement('button');
+    btn.className = 'day-btn' + (activeDays.includes(jsDay) ? ' on' : '');
+    btn.textContent = label[0];
+    btn.onclick = () => {
+      if (activeDays.includes(jsDay)) {
+        if (activeDays.length > 1) activeDays = activeDays.filter(d => d !== jsDay);
+      } else {
+        activeDays.push(jsDay);
+      }
+      btn.classList.toggle('on', activeDays.includes(jsDay));
+      updateAlarmLabel(); saveState();
+    };
+    row.appendChild(btn);
+  });
+}
+
+function buildSounds() {
+  const row = document.getElementById('sound-row');
+  SOUNDS.forEach(s => {
+    const btn = document.createElement('button');
+    btn.className = 'sound-chip' + (selectedSound === s.id ? ' on' : '');
+    btn.textContent = s.label;
+    btn.onclick = () => {
+      selectedSound = s.id;
+      document.querySelectorAll('.sound-chip').forEach(c => c.classList.remove('on'));
+      btn.classList.add('on');
+      saveState();
+      previewSound();
+    };
+    row.appendChild(btn);
+  });
+}
+
+function previewSound() {
+  stopAudio();
+  setTimeout(() => { startAudio(0.5, 3); setTimeout(stopAudio, 3000); }, 100);
+}
+
+// ─── LABEL ────────────────────────────────────────────────
+function updateAlarmLabel() {
+  const el = document.getElementById('alarm-next');
+  if (!alarmOn) { el.textContent = 'Réveil désactivé'; return; }
+  const now = new Date();
+  let best = null;
+  for (let d = 0; d < 7; d++) {
+    const c = new Date(now);
+    c.setDate(now.getDate() + d);
+    c.setHours(alarmH, alarmM, 0, 0);
+    if (c > now && activeDays.includes(c.getDay())) { best = c; break; }
+  }
+  if (!best) { el.textContent = 'Aucun jour sélectionné'; return; }
+  const diffMs = best - now;
+  const diffH = Math.floor(diffMs / 3600000);
+  const diffM = Math.floor((diffMs % 3600000) / 60000);
+  const label = diffH < 24
+    ? `dans ${diffH}h${diffM ? diffM + 'min' : ''}`
+    : best.toLocaleDateString('fr-FR', {weekday:'short'}) + ' à ' + pad(alarmH) + ':' + pad(alarmM);
+  el.innerHTML = `Réveil à <span>${pad(alarmH)}:${pad(alarmM)}</span> — ${label}`;
+}
+
+function onToggle() {
+  alarmOn = document.getElementById('alarm-toggle').checked;
+  // Unlock AudioContext on first user interaction
+  if (alarmOn && audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  updateAlarmLabel(); saveState();
+}
+
+function updateCrescendo(v) {
+  crescendoMin = parseInt(v);
+  document.getElementById('crescendo-val').textContent = crescendoMin + ' min';
+  saveState();
+}
+
+function pad(n) { return String(n).padStart(2, '0'); }
+
+// ─── OFFLINE BANNER ───────────────────────────────────────
+window.addEventListener('online',  () => { document.getElementById('offline-banner').style.display = 'none'; });
+window.addEventListener('offline', () => { document.getElementById('offline-banner').style.display = 'block'; });
+
+// ─── WAKE LOCK ────────────────────────────────────────────
+async function requestWakeLock() {
+  try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch(e) {}
+}
+requestWakeLock();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) requestWakeLock(); });
+
+// ─── INIT ─────────────────────────────────────────────────
+loadState();
+document.getElementById('alarm-toggle').checked = alarmOn;
+document.getElementById('alarm-display').textContent = pad(alarmH) + ':' + pad(alarmM);
+document.getElementById('crescendo-slider').value = crescendoMin;
+document.getElementById('crescendo-val').textContent = crescendoMin + ' min';
+buildDays();
+buildSounds();
+updateAlarmLabel();
+tickClock();
+setInterval(tickClock, 1000);
+</script>
+</body>
+</html>
