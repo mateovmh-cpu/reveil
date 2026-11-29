@@ -241,6 +241,8 @@ input[type=range]::-webkit-slider-thumb {
 .picker-col button {
   background: transparent; border: none; color: var(--muted);
   font-size: 22px; cursor: pointer; padding: 4px 16px; border-radius: 8px;
+  user-select: none; -webkit-user-select: none;
+  touch-action: manipulation; -webkit-touch-callout: none;
 }
 .picker-col button:active { background: var(--border); }
 .picker-val {
@@ -625,13 +627,22 @@ function adjustM(d) { pickerM = (pickerM+d+60)%60; document.getElementById('pm')
 // Long press sur les boutons minutes/heures pour défilement rapide
 function setupLongPress(btnUp, btnDown, fnUp, fnDown) {
   let timer, interval;
-  function startInc(fn) {
-    fn(); timer = setTimeout(()=>{ interval = setInterval(fn, 80); }, 400);
+  function startInc(fn, e) {
+    e.preventDefault();
+    fn();
+    timer = setTimeout(() => { interval = setInterval(fn, 120); }, 500);
   }
-  function stop() { clearTimeout(timer); clearInterval(interval); }
-  btnUp.addEventListener('pointerdown', ()=>startInc(fnUp));
-  btnDown.addEventListener('pointerdown', ()=>startInc(fnDown));
-  [btnUp, btnDown].forEach(b=>{ b.addEventListener('pointerup', stop); b.addEventListener('pointerleave', stop); });
+  function stop(e) {
+    e.preventDefault();
+    clearTimeout(timer); clearInterval(interval);
+    timer = null; interval = null;
+  }
+  btnUp.addEventListener('touchstart',   e => startInc(fnUp, e),   {passive: false});
+  btnUp.addEventListener('touchend',     stop,                      {passive: false});
+  btnUp.addEventListener('touchcancel',  stop,                      {passive: false});
+  btnDown.addEventListener('touchstart', e => startInc(fnDown, e), {passive: false});
+  btnDown.addEventListener('touchend',   stop,                      {passive: false});
+  btnDown.addEventListener('touchcancel',stop,                      {passive: false});
 }
 
 // ─── DAYS ─────────────────────────────────────────────────
